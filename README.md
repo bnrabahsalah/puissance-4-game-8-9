@@ -1,6 +1,6 @@
-# Puissance 4 (9×9) avec IA : Minimax, Machine Learning et base de données 🔴🟡
+# Puissance 4 (9×9) avec IA : Minimax, Machine Learning et base de données
 
-Jeu de Puissance 4 sur une grille **9×9**, jouable dans le navigateur ou en application de bureau, avec une **intelligence artificielle** qui combine un algorithme de recherche (**Minimax alpha-bêta**) et un **modèle de machine learning** entraîné sur des parties stockées dans une base **PostgreSQL**.
+Jeu de Puissance 4 sur une grille 9×9, jouable dans le navigateur ou en application de bureau. L'intelligence artificielle combine un algorithme de recherche (Minimax avec élagage alpha-bêta) et un modèle de machine learning entraîné sur des parties stockées dans une base PostgreSQL.
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white)
@@ -12,35 +12,50 @@ Jeu de Puissance 4 sur une grille **9×9**, jouable dans le navigateur ou en app
 |:---:|:---:|
 | ![Partie en cours](docs/partie_en_cours.png) | ![IA contre IA](docs/ia_contre_ia.png) |
 
-## ✨ Fonctionnalités
+## Objectif
 
-- **4 niveaux d'IA** : aléatoire, **Minimax**, **modèle entraîné** (machine learning) et **hybride** (modèle + Minimax).
+- Construire une IA capable de jouer et d'expliquer ses choix (score de chaque colonne, coup conseillé).
+- Comparer une approche par recherche (Minimax) et une approche par apprentissage (machine learning).
+- Collecter les parties dans une base de données pour entraîner et améliorer le modèle.
+- Proposer deux interfaces (web et bureau) qui partagent le même moteur d'IA.
+
+## Fonctionnalités
+
+- **4 niveaux d'IA** : aléatoire, Minimax, modèle entraîné et hybride (modèle + Minimax).
 - **Aide au jeu** : score de chaque colonne, meilleur coup conseillé et prédiction du gagnant (« Jaune gagne dans N coups »).
-- **Modes de jeu** : humain contre IA, IA contre IA, humain contre humain, et **multijoueur en ligne** (créer ou rejoindre une partie avec un code).
-- **Historique et relecture** : navigation coup par coup, sauvegarde et chargement (fichier JSON ou base de données).
+- **Modes de jeu** : humain contre IA, IA contre IA, humain contre humain et multijoueur en ligne (créer ou rejoindre une partie avec un code).
+- **Historique et relecture** coup par coup, sauvegarde et chargement (fichier JSON ou base de données).
 - **Mode peinture** : placer des pions librement pour analyser une position.
-- **Deux interfaces** : web (FastAPI + JavaScript) et bureau (Tkinter), qui partagent le même moteur d'IA (`ia_engine.py`).
+- **Deux interfaces** : web (FastAPI + JavaScript) et bureau (Tkinter).
 
-## 🧠 Intelligence artificielle
+## Intelligence Artificielle
 
-### Recherche Minimax (`ia_engine.py`)
-- Minimax avec **élagage alpha-bêta**.
-- **Approfondissement itératif** avec **contrôle du temps** (environ 1,8 s par coup par défaut).
-- **Table de transposition** pour ne pas recalculer les positions déjà vues.
-- **Ordonnancement des coups** : *killer moves* et *history heuristic*, pour couper plus tôt.
-- **Prédiction de l'issue** : gagnant probable et nombre de coups estimé.
+**Recherche Minimax** (`ia_engine.py`)
+- Élagage alpha-bêta et approfondissement itératif avec contrôle du temps (~1,8 s par coup).
+- Table de transposition pour ne pas recalculer les positions déjà vues.
+- Ordonnancement des coups (*killer moves*, *history heuristic*) pour couper plus tôt.
+- Prédiction de l'issue : gagnant probable et nombre de coups estimé.
 
-### Modèle de machine learning (`desktop/train_policy.py`)
-- **Données** : parties enregistrées dans PostgreSQL (parties jouées, parties IA contre IA générées par `bot_selfplay.py`, parties importées).
-- **Représentation** : chaque position est encodée en 3 canaux (pions du joueur courant, pions de l'adversaire, cases vides).
-- **Augmentation de données** : symétrie miroir de chaque position, ce qui double le jeu de données.
-- **Modèle** : réseau de neurones `MLPClassifier` (scikit-learn), couches cachées 512 → 256 → 128, avec normalisation `StandardScaler`.
-- **Évaluation** : découpage entraînement/test 80/20 stratifié, accuracy, top-k accuracy et rapport de classification.
-- Le modèle prédit la meilleure colonne à jouer. Le mode **hybride** combine ses prédictions avec la recherche Minimax.
+**Modèle de machine learning** (`desktop/train_policy.py`)
+- Données : parties enregistrées dans PostgreSQL (parties jouées, parties IA contre IA générées par `bot_selfplay.py`, parties importées).
+- Représentation : chaque position est encodée en 3 canaux (pions du joueur, pions de l'adversaire, cases vides).
+- Augmentation de données par symétrie miroir.
+- Modèle : `MLPClassifier` (scikit-learn), couches 512 → 256 → 128, normalisation `StandardScaler`.
+- Évaluation : découpage 80/20 stratifié, accuracy, top-k accuracy et rapport de classification.
+- Le modèle prédit la meilleure colonne ; le mode hybride combine ses prédictions avec Minimax.
 
-## 🗄️ Base de données (PostgreSQL)
+## Architecture
 
-Schéma complet dans [`base_de_donnees/database_schema.sql`](base_de_donnees/database_schema.sql) :
+**Backend**
+- API **FastAPI** (Uvicorn) : coups de l'IA, prédiction, sauvegarde des parties.
+- Moteur d'IA partagé `ia_engine.py`.
+- Base **PostgreSQL** (psycopg2) ; sans base, les parties restent dans le navigateur (IndexedDB).
+
+**Frontend**
+- Interface web en **HTML / CSS / JavaScript**.
+- Application de bureau en **Tkinter**.
+
+**Base de données** (schéma : [`base_de_donnees/database_schema.sql`](base_de_donnees/database_schema.sql))
 
 | Table | Rôle |
 |---|---|
@@ -51,22 +66,22 @@ Schéma complet dans [`base_de_donnees/database_schema.sql`](base_de_donnees/dat
 | `symmetries` | Positions symétriques (miroir) |
 | `position_stats` | Statistiques par position |
 
-Les doublons sont évités grâce à un hachage des coups (`moves_hash` unique, extension `pgcrypto`).
+Les doublons sont évités par un hachage des coups (`moves_hash` unique, extension `pgcrypto`).
 
-## 🗂️ Structure du projet
+## Structure du projet
 
 ```
 puissance-4-game-8-9/
 ├── ia_engine.py                # Moteur d'IA partagé (Minimax, modèle, hybride, prédiction)
 ├── connect4_policy_9x9*.pkl    # Modèle entraîné + normaliseur (Git LFS)
 ├── web/                        # Version web
-│   ├── app.py                  # API FastAPI (coups de l'IA, prédiction, sauvegarde des parties)
-│   ├── public/                 # Interface : index.html, style.css, game.js
+│   ├── app.py                  # API FastAPI
+│   ├── public/                 # index.html, style.css, game.js
 │   ├── requirements.txt
 │   └── render.yaml             # Déploiement sur Render (web + PostgreSQL)
 ├── desktop/                    # Version bureau et outils data
 │   ├── main.py, game.py        # Application Tkinter
-│   ├── train_policy.py         # Entraînement du modèle de machine learning
+│   ├── train_policy.py         # Entraînement du modèle
 │   ├── bot_selfplay.py         # Génération de parties IA contre IA
 │   ├── fill_db_random.py       # Remplissage de la base pour les tests
 │   ├── database_viewer.py      # Visualisation des parties enregistrées
@@ -76,39 +91,45 @@ puissance-4-game-8-9/
 └── docs/                       # Captures d'écran
 ```
 
-## 🚀 Lancer le projet
+## Installation
 
-### Version web (en local)
+1. Installer [Git LFS](https://git-lfs.com/) (nécessaire pour les fichiers `.pkl` du modèle), puis cloner le dépôt :
+   ```bash
+   git clone https://github.com/bnrabahsalah/puissance-4-game-8-9.git
+   cd puissance-4-game-8-9
+   ```
+2. Lancer la version web :
+   ```bash
+   cd web
+   pip install -r requirements.txt
+   uvicorn app:app --port 8000
+   ```
+3. (Optionnel) Activer PostgreSQL : définir `DATABASE_URL` (voir `render.yaml`) et créer les tables avec `base_de_donnees/database_schema.sql`.
+4. (Optionnel) Entraîner le modèle :
+   ```bash
+   cd desktop
+   python bot_selfplay.py     # génère des parties IA contre IA dans la base
+   python train_policy.py     # entraîne le MLP et sauvegarde le modèle .pkl
+   ```
+   Les identifiants de la base se règlent dans un fichier `.env` (`DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_PORT`).
 
-```bash
-git clone https://github.com/bnrabahsalah/puissance-4-game-8-9.git
-cd puissance-4-game-8-9/web
-pip install -r requirements.txt
-uvicorn app:app --port 8000
-```
+## Accès
 
-Ouvrir ensuite http://localhost:8000. Sans variable `DATABASE_URL`, l'application fonctionne sans base de données : les parties sont gardées dans le navigateur (IndexedDB).
+- Application web : http://localhost:8000
+- Documentation de l'API : http://localhost:8000/docs
 
-Pour activer PostgreSQL, définir `DATABASE_URL` (voir `render.yaml`) et créer les tables avec `base_de_donnees/database_schema.sql`.
+## Valeur du projet
 
-> Les fichiers `.pkl` du modèle sont stockés avec **Git LFS** : installer [Git LFS](https://git-lfs.com/) avant de cloner pour utiliser les modes « Trained » et « Hybrid ».
+L'IA ne se contente pas de jouer : elle explique ses choix (score par colonne, prédiction du gagnant) et s'améliore grâce aux données collectées. Le projet couvre toute la chaîne : collecte en base de données, préparation des données, entraînement et évaluation d'un modèle, puis intégration dans une application web.
 
-### Entraîner le modèle
+## Améliorations futures
 
-```bash
-cd desktop
-python bot_selfplay.py     # génère des parties IA contre IA dans la base
-python train_policy.py     # entraîne le MLP et sauvegarde le modèle .pkl
-```
+- Entraîner un réseau convolutif (CNN) mieux adapté à la grille.
+- Ajouter un apprentissage par renforcement (self-play).
+- Afficher des statistiques de parties dans un tableau de bord.
+- Ajouter des comptes joueurs et un classement en ligne.
 
-Les identifiants de la base se règlent dans un fichier `.env` (`DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_PORT`).
-
-## 🛠️ Technologies
-
-**Python** · **FastAPI** · **Uvicorn** · **scikit-learn** (MLPClassifier) · **NumPy** · **PostgreSQL** (psycopg2) · **JavaScript** · **HTML/CSS** · **Tkinter** · **Render** (déploiement)
-
-## 👥 Auteurs
+## Auteurs
 
 Projet réalisé en binôme par **Rayane Aitbraham** et **Salah Benrabah**, Université d'Évry Paris-Saclay.
-
-Contact : [GitHub](https://github.com/bnrabahsalah) · benrabahsalah60@gmail.com
+Contact : [GitHub](https://github.com/bnrabahsalah) · [LinkedIn](https://www.linkedin.com/in/salah-benrabah-450895301) · benrabahsalah60@gmail.com
